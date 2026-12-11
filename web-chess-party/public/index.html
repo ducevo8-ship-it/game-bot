@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Arena Chess & Party — Chơi Online Cùng Nhóm</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- Thư viện cờ vua phía client để gợi ý nước đi hợp lệ tức thì -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+  <!-- Discord Embedded App SDK (tự kích hoạt nếu mở trong Discord Voice) -->
+  <script src="https://unpkg.com/@discord/embedded-app-sdk@1.8.0/output/index.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
+</head>
+<body>
+  <!-- MÀN HÌNH SẢNH / ĐĂNG NHẬP TỰ DO -->
+  <div id="lobby-screen" class="screen active">
+    <div class="lobby-card">
+      <div class="brand-badge">⚡ KHÔNG KHÓA TÊN • VÀO LÀ CHƠI</div>
+      <h1>ARENA CHESS</h1>
+      <p class="subtitle">Cờ Vua & Mini-Game trực tuyến cho Web và kênh thoại Discord</p>
+
+      <div id="discord-voice-banner" class="voice-banner hidden">
+        🎙️ Đã kết nối kênh Voice Discord — Sẽ tự ghép chung phòng với anh em trong kênh!
+      </div>
+
+      <div class="form-group">
+        <label>Tên hiển thị của bạn (đổi thoải mái mỗi ván)</label>
+        <div class="name-row">
+          <select id="avatar-select" title="Chọn biểu tượng">
+            <option value="♟️">♟️</option>
+            <option value="🦊">🦊</option>
+            <option value="🐉">🐉</option>
+            <option value="👻">👻</option>
+            <option value="⚡">⚡</option>
+            <option value="🔥">🔥</option>
+            <option value="👑">👑</option>
+            <option value="🐱">🐱</option>
+          </select>
+          <input type="text" id="nickname-input" placeholder="Nhập tên bất kỳ..." maxlength="18" />
+        </div>
+      </div>
+
+      <div class="split-actions">
+        <!-- Tạo phòng mới -->
+        <div class="action-box">
+          <h3>Tạo phòng mới</h3>
+          <select id="game-type-select">
+            <option value="chess">♔ Cờ Vua Quốc Tế</option>
+            <option value="caro">⭕ Cờ Caro 5 Ô</option>
+          </select>
+          <select id="time-select">
+            <option value="3">⏱️ 3 Phút (Chớp)</option>
+            <option value="5">⏱️ 5 Phút (Nhanh)</option>
+            <option value="10" selected>⏱️ 10 Phút (Tiêu chuẩn)</option>
+            <option value="30">⏱️ 30 Phút (Thoải mái)</option>
+          </select>
+          <button id="create-btn" class="btn primary">Tạo Phòng Ngay</button>
+        </div>
+
+        <!-- Vào phòng bằng mã -->
+        <div class="action-box">
+          <h3>Vào phòng bạn bè</h3>
+          <input type="text" id="room-code-input" placeholder="Nhập mã 4 ký tự (VD: A7K2)" maxlength="12" />
+          <p class="hint">Nếu cùng kênh Voice Discord chỉ cần bấm nút dưới:</p>
+          <button id="join-btn" class="btn secondary">Vào Phòng</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MÀN HÌNH PHÒNG ĐẤU -->
+  <div id="game-screen" class="screen">
+    <div class="arena-layout">
+      <!-- Khu vực bàn cờ -->
+      <div class="board-column">
+        <!-- Thanh thông tin đối thủ -->
+        <div class="player-bar" id="top-player-bar">
+          <div class="player-info">
+            <span class="player-avatar" id="top-avatar">⏳</span>
+            <div>
+              <div class="player-name" id="top-name">Đang chờ đối thủ...</div>
+              <div class="player-role" id="top-role">Phe Đen</div>
+            </div>
+          </div>
+          <div class="clock-box" id="top-clock">10:00</div>
+        </div>
+
+        <!-- Bàn cờ Vua 8x8 hoặc Caro 15x15 -->
+        <div id="board-wrapper">
+          <div id="chess-board" class="chess-board"></div>
+          <div id="caro-board" class="caro-board hidden"></div>
+        </div>
+
+        <!-- Thanh thông tin bản thân -->
+        <div class="player-bar" id="bottom-player-bar">
+          <div class="player-info">
+            <span class="player-avatar" id="bottom-avatar">♟️</span>
+            <div>
+              <div class="player-name" id="bottom-name">Bạn</div>
+              <div class="player-role" id="bottom-role">Phe Trắng</div>
+            </div>
+          </div>
+          <div class="clock-box" id="bottom-clock">10:00</div>
+        </div>
+      </div>
+
+      <!-- Cột điều khiển & Chat -->
+      <div class="sidebar-column">
+        <div class="room-header">
+          <div>
+            <span class="label">MÃ PHÒNG</span>
+            <div class="room-code-display" id="display-room-code">----</div>
+          </div>
+          <button id="copy-code-btn" class="btn small">📋 Copy Mã</button>
+        </div>
+
+        <div id="status-banner" class="status-banner">Đang chờ người thứ 2 vào phòng...</div>
+
+        <div class="control-buttons">
+          <button id="flip-btn" class="btn small">🔄 Xoay Bàn</button>
+          <button id="resign-btn" class="btn small danger">🏳️ Đầu Hàng</button>
+          <button id="restart-btn" class="btn small primary">⚡ Ván Mới</button>
+        </div>
+
+        <div class="chat-panel">
+          <div class="chat-title">💬 Trò chuyện trong phòng</div>
+          <div id="chat-messages" class="chat-messages"></div>
+          <form id="chat-form" class="chat-form">
+            <input type="text" id="chat-input" placeholder="Gõ tin nhắn..." maxlength="140" autocomplete="off" />
+            <button type="submit" class="btn small primary">Gửi</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="client.js"></script>
+</body>
+</html>

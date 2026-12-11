@@ -1,13 +1,12 @@
 {
-  "name": "web-chess-party",
+  "name": "web-puppet-gd",
   "version": "1.0.0",
-  "description": "Game Co Vua & Mini-game Online cho Web va Discord Voice",
+  "description": "Con Roi Dieu Khien Bang Nut & Frame + Chuyen Canh Kieu Geometry Dash",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
   "dependencies": {
-    "chess.js": "^1.0.0-beta.8",
     "express": "^4.19.2",
     "socket.io": "^4.7.5"
   }

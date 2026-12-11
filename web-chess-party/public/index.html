@@ -1,69 +1,83 @@
-const express = require('express');
-const http = require('http');
-const { Server } = require('socket.io');
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rối Dây GD</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<section id="lobby">
+  <h1>Rối Dây</h1>
+  <p class="sub">Dựng chuỗi frame cho con rối, rồi chuyển cảnh kiểu Geometry Dash.</p>
+  <label>Tên của bạn (đổi tuỳ ý)
+    <input id="name" maxlength="16" placeholder="Nhập tên tạm">
+  </label>
+  <div class="seg" id="modeSeg">
+    <button data-mode="solo" class="on">Solo</button>
+    <button data-mode="duo">2 Người</button>
+  </div>
+  <p id="chanInfo" class="hint"></p>
+  <button id="go" class="big">Vào sân khấu</button>
+</section>
 
-const app = express();
-const server = http.createServer(app);
-const io = new Server(server, { cors: { origin: '*' } });
+<section id="wait" hidden>
+  <div class="spin"></div>
+  <p id="waitMsg">Đang đánh thức máy chủ… bản Render miễn phí có thể mất 30–50 giây.</p>
+</section>
 
-app.use(express.static('public'));
-app.get('/health', (_, res) => res.send('ok')); // dùng cho ping giữ server thức
+<main id="game" hidden>
+  <header>
+    <span id="roomInfo"></span>
+    <span id="partner"></span>
+    <button id="btnSet">Cài đặt</button>
+  </header>
+  <section id="stages">
+    <div class="stage"><span class="who" id="nameMe"></span><svg id="svgMe" viewBox="-130 -20 260 290"></svg></div>
+    <div class="stage" id="stageYou" hidden><span class="who" id="nameYou"></span><svg id="svgYou" viewBox="-130 -20 260 290"></svg></div>
+  </section>
+  <section id="panel">
+    <div class="bar">
+      <button id="fPrev">−1 frame</button>
+      <b id="fInfo">1 / 1</b>
+      <button id="fNext">+1 frame</button>
+      <button id="fAdd">Lưu frame mới</button>
+      <button id="fDel">Xóa frame</button>
+      <button id="fPlay" class="accent">Phát</button>
+      <button id="fx" class="accent2" data-act="transition">Chuyển cảnh</button>
+    </div>
+    <div id="sliders"></div>
+    <div class="bar" id="presets"></div>
+  </section>
+  <div id="fxLayer"></div>
+</main>
 
-const GD_THEMES = [
-  { name: 'Stereo Madness', bg: '#0b1d3a', bg2: '#12356b', accent: '#00e5ff', accent2: '#ffe600' },
-  { name: 'Back On Track', bg: '#2a0b3a', bg2: '#5a1670', accent: '#ff3df2', accent2: '#7dff6a' },
-  { name: 'Polargeist', bg: '#3a0b0b', bg2: '#7a1a14', accent: '#ff8a1f', accent2: '#fff1a8' },
-  { name: 'Dry Out', bg: '#06281c', bg2: '#0d5a3f', accent: '#5dff9a', accent2: '#ff4d6d' },
-  { name: 'Base After Base', bg: '#101018', bg2: '#2b2b4a', accent: '#8f7bff', accent2: '#00ffd0' },
-];
-const POSE0 = { armL: 10, armR: 10, legL: 8, legR: 8, head: 0, jump: 0 };
-const rooms = new Map(); // id -> { players: {sid:{name,pose}}, theme, max }
+<dialog id="dlg">
+  <h2>Cài đặt</h2>
+  <label>Kiểu chuyển cảnh
+    <select id="sFx">
+      <option value="wipe">Quét ngang</option><option value="flash">Chớp sáng</option>
+      <option value="zoom">Thu phóng</option><option value="flip">Lật khung</option>
+      <option value="random">Ngẫu nhiên</option>
+    </select>
+  </label>
+  <label>Tốc độ phát / chuyển động: <b id="sSpeedV"></b>
+    <input id="sSpeed" type="range" min="1" max="5" step="1">
+  </label>
+  <label>Tự chuyển cảnh sau số frame (0 = tắt)
+    <input id="sAuto" type="number" min="0" max="99">
+  </label>
+  <label class="row"><input id="sShake" type="checkbox"> Rung màn hình khi chuyển cảnh</label>
+  <label>Dữ liệu frame (JSON)
+    <textarea id="sJson" rows="5"></textarea>
+  </label>
+  <div class="bar">
+    <button id="sExport">Xuất</button><button id="sImport">Nhập</button><button id="sClose" class="accent">Đóng</button>
+  </div>
+  <p id="sMsg" class="hint"></p>
+</dialog>
 
-const publicList = (r) => Object.entries(r.players).map(([id, p]) => ({ id, name: p.name }));
-
-io.on('connection', (socket) => {
-  let roomId = null;
-
-  socket.on('join', ({ name, mode, channel }, cb) => {
-    const duo = mode === 'duo';
-    const id = duo ? 'duo:' + String(channel || 'public').slice(0, 40) : 'solo:' + socket.id;
-    let r = rooms.get(id);
-    if (!r) { r = { players: {}, theme: 0, max: duo ? 2 : 1 }; rooms.set(id, r); }
-    if (Object.keys(r.players).length >= r.max) return cb({ ok: false, msg: 'Phòng đã đủ 2 người. Thử lại sau nhé.' });
-    r.players[socket.id] = { name: String(name || 'Người chơi').slice(0, 16), pose: { ...POSE0 } };
-    roomId = id;
-    socket.join(id);
-    cb({ ok: true, room: id, themes: GD_THEMES, theme: GD_THEMES[r.theme] });
-    io.to(id).emit('room', publicList(r));
-    // gửi tư thế hiện có của người kia cho người mới vào
-    for (const [sid, p] of Object.entries(r.players)) if (sid !== socket.id) socket.emit('pose', { id: sid, pose: p.pose });
-  });
-
-  socket.on('pose', (pose) => {
-    const r = rooms.get(roomId);
-    if (!r || !r.players[socket.id] || typeof pose !== 'object') return;
-    const clean = {};
-    for (const k of Object.keys(POSE0)) clean[k] = Math.max(-90, Math.min(180, Number(pose[k]) || 0));
-    r.players[socket.id].pose = clean;
-    socket.to(roomId).emit('pose', { id: socket.id, pose: clean });
-  });
-
-  socket.on('transition', ({ type }) => {
-    const r = rooms.get(roomId);
-    if (!r) return;
-    r.theme = (r.theme + 1) % GD_THEMES.length;
-    const ok = ['wipe', 'flash', 'zoom', 'flip'].includes(type) ? type : 'wipe';
-    io.to(roomId).emit('stage_transition', { type: ok, theme: GD_THEMES[r.theme] });
-  });
-
-  socket.on('disconnect', () => {
-    const r = rooms.get(roomId);
-    if (!r) return;
-    delete r.players[socket.id];
-    if (!Object.keys(r.players).length) rooms.delete(roomId);
-    else io.to(roomId).emit('room', publicList(r));
-  });
-});
-
-const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => console.log('Rối Dây GD chạy ở cổng ' + PORT));
+<script src="/socket.io/socket.io.js"></script>
+<script src="client.js"></script>
+</body>
+</html>

@@ -1,69 +1,91 @@
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
-
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: '*' } });
-
 app.use(express.static('public'));
-app.get('/health', (_, res) => res.send('ok')); // dùng cho ping giữ server thức
+app.get('/health', (_, res) => res.send('ok'));
 
-const GD_THEMES = [
-  { name: 'Stereo Madness', bg: '#0b1d3a', bg2: '#12356b', accent: '#00e5ff', accent2: '#ffe600' },
-  { name: 'Back On Track', bg: '#2a0b3a', bg2: '#5a1670', accent: '#ff3df2', accent2: '#7dff6a' },
-  { name: 'Polargeist', bg: '#3a0b0b', bg2: '#7a1a14', accent: '#ff8a1f', accent2: '#fff1a8' },
-  { name: 'Dry Out', bg: '#06281c', bg2: '#0d5a3f', accent: '#5dff9a', accent2: '#ff4d6d' },
-  { name: 'Base After Base', bg: '#101018', bg2: '#2b2b4a', accent: '#8f7bff', accent2: '#00ffd0' },
-];
-const POSE0 = { armL: 10, armR: 10, legL: 8, legR: 8, head: 0, jump: 0 };
-const rooms = new Map(); // id -> { players: {sid:{name,pose}}, theme, max }
+const rooms = new Map();
+const HUES = [190, 330, 50, 130];
 
-const publicList = (r) => Object.entries(r.players).map(([id, p]) => ({ id, name: p.name }));
+function finish(R, title, firstId) {
+  clearInterval(R.tm); clearTimeout(R.to);
+  let ids = Object.keys(R.p);
+  if (R.mode === 'tag') ids.sort((a, b) => R.p[a].time - R.p[b].time);
+  else if (firstId) ids = [firstId, ...ids.filter((i) => i !== firstId)];
+  const ranking = ids.map((i) => ({
+    name: R.p[i].name,
+    score: R.mode === 'tag' ? R.p[i].time.toFixed(1) + ' giây làm "It"' : '',
+  }));
+  io.to(R.id).emit('end', { title, ranking });
+  R.started = false; R.it = null;
+  Object.values(R.p).forEach((p) => (p.time = 0));
+}
+function pass(R, id) {
+  R.it = id; R.immune = Date.now() + 2500;
+  io.to(R.id).emit('it', { it: id });
+}
 
-io.on('connection', (socket) => {
-  let roomId = null;
+io.on('connection', (s) => {
+  let R = null;
+  const list = () => Object.entries(R.p).map(([id, p]) => ({ id, name: p.name, hue: p.hue }));
+  const leave = () => {
+    if (!R) return;
+    delete R.p[s.id]; s.leave(R.id);
+    const ids = Object.keys(R.p);
+    if (!ids.length) { clearInterval(R.tm); clearTimeout(R.to); rooms.delete(R.id); }
+    else {
+      io.to(R.id).emit('room', list());
+      if (R.started && ids.length < 2) finish(R, 'Đối thủ đã rời phòng', ids[0]);
+      else if (R.started && R.mode === 'tag' && R.it === s.id) pass(R, ids[0]);
+    }
+    R = null;
+  };
 
-  socket.on('join', ({ name, mode, channel }, cb) => {
-    const duo = mode === 'duo';
-    const id = duo ? 'duo:' + String(channel || 'public').slice(0, 40) : 'solo:' + socket.id;
+  s.on('join', ({ name, mode, channel }, cb) => {
+    leave();
+    mode = mode === 'race' ? 'race' : 'tag';
+    const id = mode + ':' + String(channel || 'public').slice(0, 40);
     let r = rooms.get(id);
-    if (!r) { r = { players: {}, theme: 0, max: duo ? 2 : 1 }; rooms.set(id, r); }
-    if (Object.keys(r.players).length >= r.max) return cb({ ok: false, msg: 'Phòng đã đủ 2 người. Thử lại sau nhé.' });
-    r.players[socket.id] = { name: String(name || 'Người chơi').slice(0, 16), pose: { ...POSE0 } };
-    roomId = id;
-    socket.join(id);
-    cb({ ok: true, room: id, themes: GD_THEMES, theme: GD_THEMES[r.theme] });
-    io.to(id).emit('room', publicList(r));
-    // gửi tư thế hiện có của người kia cho người mới vào
-    for (const [sid, p] of Object.entries(r.players)) if (sid !== socket.id) socket.emit('pose', { id: sid, pose: p.pose });
+    if (!r) { r = { id, mode, p: {}, started: false, it: null }; rooms.set(id, r); }
+    if (r.started) return cb({ ok: false, msg: 'Ván đang chơi, đợi ván sau nhé.' });
+    const n = Object.keys(r.p).length;
+    if (n >= 4) return cb({ ok: false, msg: 'Phòng đã đủ 4 người.' });
+    r.p[s.id] = { name: String(name || 'Ninja').slice(0, 14), hue: HUES[n % 4], z: 0, x: 1, time: 0 };
+    R = r; s.join(id); cb({ ok: true });
+    io.to(id).emit('room', list());
+  });
+  s.on('leave', leave);
+
+  s.on('start', () => {
+    if (!R || R.started || Object.keys(R.p).length < 2) return;
+    R.started = true;
+    const ids = Object.keys(R.p);
+    R.it = R.mode === 'tag' ? ids[Math.floor(Math.random() * ids.length)] : null;
+    R.immune = Date.now() + 6000;
+    io.to(R.id).emit('start', { seed: (Math.random() * 1e9) | 0, mode: R.mode, it: R.it });
+    if (R.mode === 'tag') {
+      const room = R;
+      room.tm = setInterval(() => { if (room.p[room.it]) room.p[room.it].time += 0.2; }, 200);
+      room.to = setTimeout(() => finish(room, 'Hết giờ!'), 63000);
+    }
   });
 
-  socket.on('pose', (pose) => {
-    const r = rooms.get(roomId);
-    if (!r || !r.players[socket.id] || typeof pose !== 'object') return;
-    const clean = {};
-    for (const k of Object.keys(POSE0)) clean[k] = Math.max(-90, Math.min(180, Number(pose[k]) || 0));
-    r.players[socket.id].pose = clean;
-    socket.to(roomId).emit('pose', { id: socket.id, pose: clean });
+  s.on('state', (m) => {
+    if (!R || !R.started || !R.p[s.id] || !m) return;
+    const p = R.p[s.id];
+    p.z = +m.z || 0; p.x = +m.x || 1;
+    s.to(R.id).volatile.emit('state', { id: s.id, z: p.z, x: p.x, h: +m.h || 0, st: String(m.st).slice(0, 8) });
+    if (R.mode === 'tag' && R.it === s.id && Date.now() > R.immune) {
+      for (const [oid, o] of Object.entries(R.p)) {
+        if (oid !== s.id && Math.abs(o.z - p.z) < 45 && Math.abs(o.x - p.x) < 0.7) { pass(R, oid); break; }
+      }
+    }
   });
-
-  socket.on('transition', ({ type }) => {
-    const r = rooms.get(roomId);
-    if (!r) return;
-    r.theme = (r.theme + 1) % GD_THEMES.length;
-    const ok = ['wipe', 'flash', 'zoom', 'flip'].includes(type) ? type : 'wipe';
-    io.to(roomId).emit('stage_transition', { type: ok, theme: GD_THEMES[r.theme] });
-  });
-
-  socket.on('disconnect', () => {
-    const r = rooms.get(roomId);
-    if (!r) return;
-    delete r.players[socket.id];
-    if (!Object.keys(r.players).length) rooms.delete(roomId);
-    else io.to(roomId).emit('room', publicList(r));
-  });
+  s.on('finish', () => { if (R && R.started && R.mode === 'race') finish(R, R.p[s.id].name + ' về nhất!', s.id); });
+  s.on('disconnect', leave);
 });
 
-const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => console.log('Rối Dây GD chạy ở cổng ' + PORT));
+server.listen(process.env.PORT || 3000, () => console.log('Ninja Run chạy rồi'));

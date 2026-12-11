@@ -2,7 +2,6 @@ const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
 const path = require('path');
-const { Chess } = require('chess.js');
 
 const app = express();
 const server = http.createServer(app);
@@ -12,304 +11,128 @@ const io = new Server(server, {
 
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Lưu trữ phòng chơi trong RAM (cực nhẹ)
 const rooms = new Map();
 
-function generateRoomCode() {
+function makeCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let code = '';
-  for (let i = 0; i < 4; i++) {
-    code += chars[Math.floor(Math.random() * chars.length)];
-  }
-  return rooms.has(code) ? generateRoomCode() : code;
+  let out = '';
+  for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
+  return rooms.has(out) ? makeCode() : out;
 }
 
-function createInitialGameState(gameType, timeMinutes) {
-  const seconds = (parseInt(timeMinutes) || 10) * 60;
-  if (gameType === 'caro') {
-    return {
-      type: 'caro',
-      board: Array(15).fill(null).map(() => Array(15).fill(null)),
-      turn: 'w', // 'w' = X (Chủ phòng), 'b' = O (Khách)
-      winner: null,
-      lastMove: null
-    };
-  }
-  const chess = new Chess();
+function defaultPose() {
   return {
-    type: 'chess',
-    fen: chess.fen(),
-    turn: 'w',
-    timeWhite: seconds,
-    timeBlack: seconds,
-    status: 'waiting', // waiting, playing, ended
-    winner: null,
-    reason: '',
-    lastMove: null,
-    history: []
+    head: 0,      // độ nghiêng đầu (-35..35)
+    bodyY: 0,     // nhún/nhảy (-30..25)
+    bodyTilt: 0,  // nghiêng thân (-20..20)
+    lArm: -20,    // góc tay trái (-130..90)
+    rArm: 20,     // góc tay phải (-90..130)
+    lLeg: -10,    // góc chân trái (-75..75)
+    rLeg: 10      // góc chân phải (-75..75)
   };
 }
 
-// Bộ đếm đồng hồ cờ vua mỗi giây
-setInterval(() => {
-  rooms.forEach((room, roomId) => {
-    if (room.game.type === 'chess' && room.game.status === 'playing' && room.players.length === 2) {
-      if (room.game.turn === 'w') {
-        room.game.timeWhite = Math.max(0, room.game.timeWhite - 1);
-        if (room.game.timeWhite === 0) {
-          room.game.status = 'ended';
-          room.game.winner = 'b';
-          room.game.reason = 'Trắng hết giờ!';
-          io.to(roomId).emit('room_update', serializeRoom(room));
-        }
-      } else {
-        room.game.timeBlack = Math.max(0, room.game.timeBlack - 1);
-        if (room.game.timeBlack === 0) {
-          room.game.status = 'ended';
-          room.game.winner = 'w';
-          room.game.reason = 'Đen hết giờ!';
-          io.to(roomId).emit('room_update', serializeRoom(room));
-        }
-      }
-      io.to(roomId).emit('timer_tick', {
-        timeWhite: room.game.timeWhite,
-        timeBlack: room.game.timeBlack
-      });
-    }
-  });
-}, 1000);
+const GD_THEMES = [
+  { name: 'Neon Tím', bg1: '#151026', bg2: '#2a164d', accent: '#ff4ecd' },
+  { name: 'Lục Bảo', bg1: '#0c201d', bg2: '#133d33', accent: '#2ee59d' },
+  { name: 'Rực Lửa', bg1: '#241111', bg2: '#471919', accent: '#ff6b35' },
+  { name: 'Xanh Băng', bg1: '#0d1b2a', bg2: '#1b3a57', accent: '#38bdf8' }
+];
 
-function serializeRoom(room) {
-  return {
-    id: room.id,
-    gameType: room.game.type,
-    timeMinutes: room.timeMinutes,
-    players: room.players,
-    spectators: room.spectators,
-    game: room.game
-  };
-}
-
-function checkCaroWin(board, r, c, side) {
-  const dirs = [[1, 0], [0, 1], [1, 1], [1, -1]];
-  for (const [dr, dc] of dirs) {
-    let count = 1;
-    for (let step = 1; step < 5; step++) {
-      const nr = r + dr * step, nc = c + dc * step;
-      if (board[nr]?.[nc] === side) count++; else break;
-    }
-    for (let step = 1; step < 5; step++) {
-      const nr = r - dr * step, nc = c - dc * step;
-      if (board[nr]?.[nc] === side) count++; else break;
-    }
-    if (count >= 5) return true;
-  }
-  return false;
-}
+const TRANSITIONS = ['wipe', 'flash', 'zoom', 'flip'];
 
 io.on('connection', (socket) => {
-  let currentRoomId = null;
+  let joinedRoomId = null;
 
-  socket.on('join_or_create', ({ nickname, avatar, roomCode, gameType, timeMinutes, discordChannelId }) => {
-    const cleanName = (nickname || 'Người chơi').trim().slice(0, 18);
-    const cleanAvatar = avatar || '♟️';
+  socket.on('enter_stage', ({ nickname, mode, roomCode, discordChannelId }) => {
+    const cleanName = (nickname || 'Người diễn').trim().slice(0, 18);
+    const playMode = mode === 'duo' ? 'duo' : 'solo';
 
-    // Ưu tiên phòng chung nếu cùng kênh Voice Discord
-    let targetId = discordChannelId
+    const roomId = discordChannelId
       ? `VOICE-${discordChannelId.slice(-6)}`
-      : (roomCode ? roomCode.trim().toUpperCase() : generateRoomCode());
+      : (playMode === 'solo'
+          ? `SOLO-${socket.id.slice(0, 5).toUpperCase()}`
+          : (roomCode ? roomCode.trim().toUpperCase() : makeCode()));
 
-    let room = rooms.get(targetId);
-
+    let room = rooms.get(roomId);
     if (!room) {
-      const gType = gameType || 'chess';
-      const tMin = parseInt(timeMinutes) || 10;
       room = {
-        id: targetId,
-        timeMinutes: tMin,
-        players: [],
-        spectators: [],
-        chessInstance: gType === 'chess' ? new Chess() : null,
-        game: createInitialGameState(gType, tMin)
+        id: roomId,
+        mode: playMode,
+        themeIndex: 0,
+        transitionType: 'wipe',
+        players: {}
       };
-      rooms.set(targetId, room);
+      rooms.set(roomId, room);
     }
 
-    currentRoomId = targetId;
-    socket.join(targetId);
+    joinedRoomId = roomId;
+    socket.join(roomId);
 
-    const userObj = {
-      socketId: socket.id,
+    const slot = Object.keys(room.players).length === 0 ? 'p1' : 'p2';
+    room.players[socket.id] = {
+      id: socket.id,
+      slot,
       name: cleanName,
-      avatar: cleanAvatar,
-      side: null
+      pose: defaultPose(),
+      score: 0
     };
 
-    if (room.players.length === 0) {
-      userObj.side = 'w';
-      room.players.push(userObj);
-    } else if (room.players.length === 1) {
-      userObj.side = room.players[0].side === 'w' ? 'b' : 'w';
-      room.players.push(userObj);
-      room.game.status = 'playing';
-    } else {
-      room.spectators.push(userObj);
-    }
-
-    socket.emit('joined_success', {
-      roomId: targetId,
-      mySide: userObj.side,
-      room: serializeRoom(room)
+    socket.emit('stage_joined', {
+      roomId,
+      myId: socket.id,
+      slot,
+      theme: GD_THEMES[room.themeIndex],
+      transitionType: room.transitionType,
+      players: Object.values(room.players)
     });
 
-    io.to(targetId).emit('room_update', serializeRoom(room));
-    io.to(targetId).emit('chat_message', {
-      system: true,
-      text: `${cleanAvatar} ${cleanName} đã vào phòng${userObj.side ? '' : ' (Khán giả)'}.`
+    io.to(roomId).emit('players_sync', Object.values(room.players));
+  });
+
+  socket.on('pose_update', (pose) => {
+    const room = rooms.get(joinedRoomId);
+    if (!room || !room.players[socket.id]) return;
+    room.players[socket.id].pose = pose;
+    socket.to(joinedRoomId).emit('peer_pose', {
+      id: socket.id,
+      pose
     });
   });
 
-  // Nước đi Cờ Vua
-  socket.on('chess_move', ({ from, to, promotion }) => {
-    const room = rooms.get(currentRoomId);
-    if (!room || room.game.type !== 'chess' || room.game.status === 'ended') return;
-
-    const player = room.players.find(p => p.socketId === socket.id);
-    if (!player || player.side !== room.chessInstance.turn()) return;
-    if (room.players.length < 2) return;
-
-    try {
-      const move = room.chessInstance.move({
-        from,
-        to,
-        promotion: promotion || 'q'
-      });
-
-      if (move) {
-        room.game.fen = room.chessInstance.fen();
-        room.game.turn = room.chessInstance.turn();
-        room.game.lastMove = { from: move.from, to: move.to };
-        room.game.history.push(move.san);
-
-        if (room.chessInstance.isCheckmate()) {
-          room.game.status = 'ended';
-          room.game.winner = player.side;
-          room.game.reason = 'Chiếu hết!';
-        } else if (room.chessInstance.isDraw()) {
-          room.game.status = 'ended';
-          room.game.winner = 'draw';
-          room.game.reason = 'Hòa cờ!';
-        }
-
-        io.to(currentRoomId).emit('room_update', serializeRoom(room));
-      }
-    } catch (e) {
-      // Nước đi không hợp lệ -> bỏ qua
-    }
-  });
-
-  // Nước đi Cờ Caro
-  socket.on('caro_move', ({ r, c }) => {
-    const room = rooms.get(currentRoomId);
-    if (!room || room.game.type !== 'caro' || room.game.winner) return;
-
-    const player = room.players.find(p => p.socketId === socket.id);
-    if (!player || player.side !== room.game.turn || room.players.length < 2) return;
-    if (room.game.board[r]?.[c] !== null) return;
-
-    room.game.board[r][c] = player.side;
-    room.game.lastMove = { r, c };
-
-    if (checkCaroWin(room.game.board, r, c, player.side)) {
-      room.game.winner = player.side;
-    } else {
-      room.game.turn = player.side === 'w' ? 'b' : 'w';
-    }
-
-    io.to(currentRoomId).emit('room_update', serializeRoom(room));
-  });
-
-  // Chơi lại ván mới
-  socket.on('restart_game', () => {
-    const room = rooms.get(currentRoomId);
+  socket.on('trigger_transition', ({ style, nextTheme }) => {
+    const room = rooms.get(joinedRoomId);
     if (!room) return;
-    const isPlayer = room.players.some(p => p.socketId === socket.id);
-    if (!isPlayer) return;
-
-    // Đổi bên trắng/đen cho công bằng
-    room.players.forEach(p => {
-      p.side = p.side === 'w' ? 'b' : 'w';
-    });
-
-    if (room.game.type === 'chess') {
-      room.chessInstance = new Chess();
+    if (style && TRANSITIONS.includes(style)) {
+      room.transitionType = style;
     }
-    room.game = createInitialGameState(room.game.type, room.timeMinutes);
-    if (room.players.length === 2) room.game.status = 'playing';
-
-    room.players.forEach(p => {
-      io.to(p.socketId).emit('side_assigned', p.side);
-    });
-    io.to(currentRoomId).emit('room_update', serializeRoom(room));
-    io.to(currentRoomId).emit('chat_message', { system: true, text: '🔄 Ván mới đã bắt đầu (đã đổi bên)!' });
-  });
-
-  // Đầu hàng
-  socket.on('resign_game', () => {
-    const room = rooms.get(currentRoomId);
-    if (!room) return;
-    const player = room.players.find(p => p.socketId === socket.id);
-    if (!player) return;
-
-    if (room.game.type === 'chess' && room.game.status !== 'ended') {
-      room.game.status = 'ended';
-      room.game.winner = player.side === 'w' ? 'b' : 'w';
-      room.game.reason = `${player.name} đã đầu hàng!`;
-    } else if (room.game.type === 'caro' && !room.game.winner) {
-      room.game.winner = player.side === 'w' ? 'b' : 'w';
+    if (typeof nextTheme === 'number') {
+      room.themeIndex = ((nextTheme % GD_THEMES.length) + GD_THEMES.length) % GD_THEMES.length;
+    } else {
+      room.themeIndex = (room.themeIndex + 1) % GD_THEMES.length;
     }
-    io.to(currentRoomId).emit('room_update', serializeRoom(room));
-  });
 
-  // Chat nhanh trong phòng
-  socket.on('send_chat', (text) => {
-    const room = rooms.get(currentRoomId);
-    if (!room || !text) return;
-    const user = [...room.players, ...room.spectators].find(u => u.socketId === socket.id);
-    if (!user) return;
-    io.to(currentRoomId).emit('chat_message', {
-      system: false,
-      sender: `${user.avatar} ${user.name}`,
-      text: String(text).slice(0, 140)
+    io.to(joinedRoomId).emit('stage_transition', {
+      style: room.transitionType,
+      theme: GD_THEMES[room.themeIndex],
+      by: room.players[socket.id]?.name || 'Ai đó'
     });
   });
 
   socket.on('disconnect', () => {
-    if (!currentRoomId) return;
-    const room = rooms.get(currentRoomId);
+    if (!joinedRoomId) return;
+    const room = rooms.get(joinedRoomId);
     if (!room) return;
-
-    const pIdx = room.players.findIndex(p => p.socketId === socket.id);
-    if (pIdx !== -1) {
-      const leftPlayer = room.players[pIdx];
-      room.players.splice(pIdx, 1);
-      io.to(currentRoomId).emit('chat_message', {
-        system: true,
-        text: `⚠️ ${leftPlayer.name} đã rời phòng.`
-      });
+    delete room.players[socket.id];
+    if (Object.keys(room.players).length === 0) {
+      rooms.delete(joinedRoomId);
     } else {
-      room.spectators = room.spectators.filter(s => s.socketId !== socket.id);
-    }
-
-    if (room.players.length === 0 && room.spectators.length === 0) {
-      rooms.delete(currentRoomId);
-    } else {
-      io.to(currentRoomId).emit('room_update', serializeRoom(room));
+      io.to(joinedRoomId).emit('players_sync', Object.values(room.players));
     }
   });
 });
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
-  console.log(`Server đang chạy tại http://localhost:${PORT}`);
+  console.log(`Roi GD Stage dang chay tai cong ${PORT}`);
 });

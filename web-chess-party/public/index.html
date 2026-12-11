@@ -3,133 +3,179 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Arena Chess & Party — Chơi Online Cùng Nhóm</title>
+  <title>Rối Điều Khiển & Chuyển Cảnh GD</title>
   <link rel="stylesheet" href="style.css" />
-  <!-- Thư viện cờ vua phía client để gợi ý nước đi hợp lệ tức thì -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
-  <!-- Discord Embedded App SDK (tự kích hoạt nếu mở trong Discord Voice) -->
   <script src="https://unpkg.com/@discord/embedded-app-sdk@1.8.0/output/index.js"></script>
   <script src="/socket.io/socket.io.js"></script>
 </head>
 <body>
-  <!-- MÀN HÌNH SẢNH / ĐĂNG NHẬP TỰ DO -->
-  <div id="lobby-screen" class="screen active">
-    <div class="lobby-card">
-      <div class="brand-badge">⚡ KHÔNG KHÓA TÊN • VÀO LÀ CHƠI</div>
-      <h1>ARENA CHESS</h1>
-      <p class="subtitle">Cờ Vua & Mini-Game trực tuyến cho Web và kênh thoại Discord</p>
+  <!-- LỚP CHỜ KẾT NỐI -->
+  <div id="loading-overlay" class="loading-overlay">
+    <div class="loading-box">
+      <div class="spinner"></div>
+      <div id="loading-text">Đang kết nối sân khấu...</div>
+      <small>Nếu server vừa nghỉ, sẽ tự bật trong vài giây</small>
+    </div>
+  </div>
 
-      <div id="discord-voice-banner" class="voice-banner hidden">
-        🎙️ Đã kết nối kênh Voice Discord — Sẽ tự ghép chung phòng với anh em trong kênh!
+  <!-- LỚP CHUYỂN CẢNH KIỂU GEOMETRY DASH -->
+  <div id="gd-transition-layer" class="gd-transition-layer"></div>
+
+  <!-- MÀN HÌNH VÀO SẢNH / KẾT NỐI -->
+  <div id="entry-screen" class="screen active">
+    <div class="entry-card">
+      <div class="tag">KHÔNG CẦN CAM • ĐIỀU KHIỂN TỪNG FRAME</div>
+      <h1>RỐI ĐỘNG LỰC GD</h1>
+      <p class="sub">Giật dây bằng nút bấm, lưu chuỗi frame, chuyển cảnh kiểu Geometry Dash — chơi Solo hoặc 2 Người</p>
+
+      <div id="voice-badge" class="voice-badge hidden">
+        🎙️ Đã nhận diện kênh Voice Discord — Sẽ tự ghép chung phòng!
       </div>
 
-      <div class="form-group">
-        <label>Tên hiển thị của bạn (đổi thoải mái mỗi ván)</label>
-        <div class="name-row">
-          <select id="avatar-select" title="Chọn biểu tượng">
-            <option value="♟️">♟️</option>
-            <option value="🦊">🦊</option>
-            <option value="🐉">🐉</option>
-            <option value="👻">👻</option>
-            <option value="⚡">⚡</option>
-            <option value="🔥">🔥</option>
-            <option value="👑">👑</option>
-            <option value="🐱">🐱</option>
-          </select>
-          <input type="text" id="nickname-input" placeholder="Nhập tên bất kỳ..." maxlength="18" />
+      <label class="field-label">Tên hiển thị (nhập tự do, không khóa tên)</label>
+      <input id="nick-input" type="text" maxlength="18" placeholder="VD: Dynamyx, Rối Lỗi..." />
+
+      <label class="field-label">Chế độ chơi</label>
+      <div class="mode-grid">
+        <button id="mode-solo-btn" class="mode-btn active" type="button">
+          🎭 Solo
+          <span>Tự diễn & dựng frame</span>
+        </button>
+        <button id="mode-duo-btn" class="mode-btn" type="button">
+          ⚔️ 2 Người (2 Khung)
+          <span>Mỗi bên 1 màn hình & chuyển cảnh chung</span>
+        </button>
+      </div>
+
+      <div id="duo-room-box" class="duo-room-box hidden">
+        <input id="room-code-input" type="text" maxlength="10" placeholder="Mã phòng (để trống để tự tạo)" />
+      </div>
+
+      <button id="enter-btn" class="btn primary full" type="button">Vào Sân Khấu Ngay</button>
+
+      <div class="save-note">
+        💾 <b>Lưu dữ liệu:</b> Tự lưu cài đặt & chuỗi frame trên trình duyệt + đồng bộ 2 người qua phòng trực tiếp.
+      </div>
+    </div>
+  </div>
+
+  <!-- MÀN HÌNH SÂN KHẤU CHÍNH -->
+  <div id="stage-screen" class="screen">
+    <div class="stage-topbar">
+      <div class="room-pill">
+        <span>PHÒNG:</span>
+        <strong id="room-id-label">----</strong>
+        <button id="copy-room-btn" class="btn tiny" type="button">Copy</button>
+      </div>
+
+      <div class="top-actions">
+        <button id="gd-trans-now-btn" class="btn accent tiny" type="button">⚡ Chuyển Cảnh Ngay</button>
+        <button id="open-setting-btn" class="btn ghost tiny" type="button">⚙️ Cài Đặt</button>
+        <button id="back-lobby-btn" class="btn ghost tiny" type="button">↩ Đổi Chế Độ</button>
+      </div>
+    </div>
+
+    <div class="main-grid">
+      <!-- KHU VỰC CON RỐI & CÁC MÀN HÌNH CHƠI -->
+      <div class="puppets-panel">
+        <div id="puppets-stage" class="puppets-stage solo-layout"></div>
+
+        <!-- THANH ĐIỀU KHIỂN TỪNG FRAME -->
+        <div class="frame-bar">
+          <div class="frame-info">
+            <span>FRAME:</span>
+            <strong id="frame-counter">1 / 1</strong>
+          </div>
+          <div class="frame-btns">
+            <button id="prev-frame-btn" class="btn small" type="button" title="Phím mũi tên Trái">◀ -1 Frame</button>
+            <button id="next-frame-btn" class="btn small" type="button" title="Phím mũi tên Phải">+1 Frame ▶</button>
+            <button id="add-frame-btn" class="btn accent small" type="button">+ Lưu Frame Mới</button>
+            <button id="del-frame-btn" class="btn danger small" type="button">Xóa Frame</button>
+            <button id="play-frames-btn" class="btn primary small" type="button">▶ Chạy Chuỗi</button>
+          </div>
         </div>
       </div>
 
-      <div class="split-actions">
-        <!-- Tạo phòng mới -->
-        <div class="action-box">
-          <h3>Tạo phòng mới</h3>
-          <select id="game-type-select">
-            <option value="chess">♔ Cờ Vua Quốc Tế</option>
-            <option value="caro">⭕ Cờ Caro 5 Ô</option>
-          </select>
-          <select id="time-select">
-            <option value="3">⏱️ 3 Phút (Chớp)</option>
-            <option value="5">⏱️ 5 Phút (Nhanh)</option>
-            <option value="10" selected>⏱️ 10 Phút (Tiêu chuẩn)</option>
-            <option value="30">⏱️ 30 Phút (Thoải mái)</option>
-          </select>
-          <button id="create-btn" class="btn primary">Tạo Phòng Ngay</button>
+      <!-- CỘT NÚT BẤM GIẬT KHỚP & TƯ THẾ -->
+      <div class="controls-panel">
+        <h3>Nút Giật Khớp (hoặc bấm phím Q/E/W/A/S/D/Space)</h3>
+
+        <div class="joint-buttons">
+          <button class="btn small" data-joint="lArm" data-delta="-25" type="button">💪 Giật Tay Trái (Q)</button>
+          <button class="btn small" data-joint="rArm" data-delta="25" type="button">💪 Giật Tay Phái (E)</button>
+          <button class="btn small" data-joint="head" data-delta="-15" type="button">🗣️ Nghiêng Đầu Trái</button>
+          <button class="btn small" data-joint="head" data-delta="15" type="button">🗣️ Nghiêng Đầu Phải</button>
+          <button class="btn small" data-joint="lLeg" data-delta="-20" type="button">🦵 Đá Chân Trái (A)</button>
+          <button class="btn small" data-joint="rLeg" data-delta="20" type="button">🦵 Đá Chân Phải (D)</button>
+          <button class="btn small" data-joint="bodyY" data-delta="-18" type="button">⬆️ Nhún / Nhảy (Space)</button>
+          <button class="btn small" data-joint="reset" type="button">🔄 Về Tư Thế Chuẩn</button>
         </div>
 
-        <!-- Vào phòng bằng mã -->
-        <div class="action-box">
-          <h3>Vào phòng bạn bè</h3>
-          <input type="text" id="room-code-input" placeholder="Nhập mã 4 ký tự (VD: A7K2)" maxlength="12" />
-          <p class="hint">Nếu cùng kênh Voice Discord chỉ cần bấm nút dưới:</p>
-          <button id="join-btn" class="btn secondary">Vào Phòng</button>
+        <h4>Tư Thế Nhanh</h4>
+        <div class="preset-grid">
+          <button class="btn tiny" data-preset="wave" type="button">👋 Vẫy Tay</button>
+          <button class="btn tiny" data-preset="hype" type="button">🔥 Căng Cực</button>
+          <button class="btn tiny" data-preset="dizzy" type="button">💫 Choáng / Lảo Đảo</button>
+          <button class="btn tiny" data-preset="kick" type="button">⚡ Tung Cước</button>
+        </div>
+
+        <h4>Thanh Tinh Chỉnh Chi Tiết</h4>
+        <div class="sliders">
+          <label>Tay Trái <input id="sl-lArm" type="range" min="-130" max="90" value="-20" /></label>
+          <label>Tay Phải <input id="sl-rArm" type="range" min="-90" max="130" value="20" /></label>
+          <label>Chân Trái <input id="sl-lLeg" type="range" min="-75" max="75" value="-10" /></label>
+          <label>Chân Phải <input id="sl-rLeg" type="range" min="-75" max="75" value="10" /></label>
+          <label>Đầu <input id="sl-head" type="range" min="-35" max="35" value="0" /></label>
+          <label>Độ Cao Thân <input id="sl-bodyY" type="range" min="-30" max="25" value="0" /></label>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- MÀN HÌNH PHÒNG ĐẤU -->
-  <div id="game-screen" class="screen">
-    <div class="arena-layout">
-      <!-- Khu vực bàn cờ -->
-      <div class="board-column">
-        <!-- Thanh thông tin đối thủ -->
-        <div class="player-bar" id="top-player-bar">
-          <div class="player-info">
-            <span class="player-avatar" id="top-avatar">⏳</span>
-            <div>
-              <div class="player-name" id="top-name">Đang chờ đối thủ...</div>
-              <div class="player-role" id="top-role">Phe Đen</div>
-            </div>
-          </div>
-          <div class="clock-box" id="top-clock">10:00</div>
-        </div>
-
-        <!-- Bàn cờ Vua 8x8 hoặc Caro 15x15 -->
-        <div id="board-wrapper">
-          <div id="chess-board" class="chess-board"></div>
-          <div id="caro-board" class="caro-board hidden"></div>
-        </div>
-
-        <!-- Thanh thông tin bản thân -->
-        <div class="player-bar" id="bottom-player-bar">
-          <div class="player-info">
-            <span class="player-avatar" id="bottom-avatar">♟️</span>
-            <div>
-              <div class="player-name" id="bottom-name">Bạn</div>
-              <div class="player-role" id="bottom-role">Phe Trắng</div>
-            </div>
-          </div>
-          <div class="clock-box" id="bottom-clock">10:00</div>
-        </div>
+  <!-- CỬA SỔ CÀI ĐẶT -->
+  <div id="setting-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>⚙️ Cài Đặt Sân Khấu & Chuyển Cảnh</h3>
+        <button id="close-setting-btn" class="btn tiny" type="button">✕</button>
       </div>
 
-      <!-- Cột điều khiển & Chat -->
-      <div class="sidebar-column">
-        <div class="room-header">
-          <div>
-            <span class="label">MÃ PHÒNG</span>
-            <div class="room-code-display" id="display-room-code">----</div>
-          </div>
-          <button id="copy-code-btn" class="btn small">📋 Copy Mã</button>
-        </div>
+      <label class="setting-row">
+        <span>Kiểu chuyển cảnh (kiểu Geometry Dash)</span>
+        <select id="set-trans-style">
+          <option value="wipe">Quét Màn Hình (Wipe)</option>
+          <option value="flash">Chớp Sáng Tốc Độ (Flash)</option>
+          <option value="zoom">Thu Phóng Nhịp Đập (Zoom)</option>
+          <option value="flip">Lật Khung Cảnh (Flip)</option>
+        </select>
+      </label>
 
-        <div id="status-banner" class="status-banner">Đang chờ người thứ 2 vào phòng...</div>
+      <label class="setting-row">
+        <span>Tốc độ chuyển động / phát frame</span>
+        <select id="set-speed">
+          <option value="0.5">Chậm (0.5x - soi từng frame)</option>
+          <option value="1" selected>Chuẩn (1.0x)</option>
+          <option value="1.6">Nhanh (1.6x - nhịp dồn)</option>
+        </select>
+      </label>
 
-        <div class="control-buttons">
-          <button id="flip-btn" class="btn small">🔄 Xoay Bàn</button>
-          <button id="resign-btn" class="btn small danger">🏳️ Đầu Hàng</button>
-          <button id="restart-btn" class="btn small primary">⚡ Ván Mới</button>
-        </div>
+      <label class="setting-row">
+        <span>Tự chuyển cảnh sau mỗi (lượt bấm / frame)</span>
+        <select id="set-auto-trans">
+          <option value="0" selected>Tắt (tự bấm nút Chuyển Cảnh)</option>
+          <option value="6">Mỗi 6 lần bấm</option>
+          <option value="10">Mỗi 10 lần bấm</option>
+        </select>
+      </label>
 
-        <div class="chat-panel">
-          <div class="chat-title">💬 Trò chuyện trong phòng</div>
-          <div id="chat-messages" class="chat-messages"></div>
-          <form id="chat-form" class="chat-form">
-            <input type="text" id="chat-input" placeholder="Gõ tin nhắn..." maxlength="140" autocomplete="off" />
-            <button type="submit" class="btn small primary">Gửi</button>
-          </form>
-        </div>
+      <label class="setting-check">
+        <input id="set-shake" type="checkbox" checked />
+        <span>Bật rung khung hình khi giật mạnh / chuyển cảnh</span>
+      </label>
+
+      <div class="modal-footer">
+        <button id="export-frames-btn" class="btn small" type="button">📋 Copy Dữ Liệu Frame</button>
+        <button id="save-setting-btn" class="btn primary small" type="button">Lưu Cài Đặt</button>
       </div>
     </div>
   </div>

@@ -1,13 +1,9 @@
 {
   "name": "web-puppet-gd",
   "version": "1.0.0",
-  "description": "Con Roi Dieu Khien Bang Nut & Frame + Chuyen Canh Kieu Geometry Dash",
+  "description": "Game rối dây kéo chuyển cảnh kiểu Geometry Dash (Solo / 2 Người)",
   "main": "server.js",
-  "scripts": {
-    "start": "node server.js"
-  },
-  "dependencies": {
-    "express": "^4.19.2",
-    "socket.io": "^4.7.5"
-  }
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "dependencies": { "express": "^4.19.2", "socket.io": "^4.7.5" }
 }

@@ -1,185 +1,69 @@
-<!DOCTYPE html>
-<html lang="vi">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Rối Điều Khiển & Chuyển Cảnh GD</title>
-  <link rel="stylesheet" href="style.css" />
-  <script src="https://unpkg.com/@discord/embedded-app-sdk@1.8.0/output/index.js"></script>
-  <script src="/socket.io/socket.io.js"></script>
-</head>
-<body>
-  <!-- LỚP CHỜ KẾT NỐI -->
-  <div id="loading-overlay" class="loading-overlay">
-    <div class="loading-box">
-      <div class="spinner"></div>
-      <div id="loading-text">Đang kết nối sân khấu...</div>
-      <small>Nếu server vừa nghỉ, sẽ tự bật trong vài giây</small>
-    </div>
-  </div>
+const express = require('express');
+const http = require('http');
+const { Server } = require('socket.io');
 
-  <!-- LỚP CHUYỂN CẢNH KIỂU GEOMETRY DASH -->
-  <div id="gd-transition-layer" class="gd-transition-layer"></div>
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server, { cors: { origin: '*' } });
 
-  <!-- MÀN HÌNH VÀO SẢNH / KẾT NỐI -->
-  <div id="entry-screen" class="screen active">
-    <div class="entry-card">
-      <div class="tag">KHÔNG CẦN CAM • ĐIỀU KHIỂN TỪNG FRAME</div>
-      <h1>RỐI ĐỘNG LỰC GD</h1>
-      <p class="sub">Giật dây bằng nút bấm, lưu chuỗi frame, chuyển cảnh kiểu Geometry Dash — chơi Solo hoặc 2 Người</p>
+app.use(express.static('public'));
+app.get('/health', (_, res) => res.send('ok')); // dùng cho ping giữ server thức
 
-      <div id="voice-badge" class="voice-badge hidden">
-        🎙️ Đã nhận diện kênh Voice Discord — Sẽ tự ghép chung phòng!
-      </div>
+const GD_THEMES = [
+  { name: 'Stereo Madness', bg: '#0b1d3a', bg2: '#12356b', accent: '#00e5ff', accent2: '#ffe600' },
+  { name: 'Back On Track', bg: '#2a0b3a', bg2: '#5a1670', accent: '#ff3df2', accent2: '#7dff6a' },
+  { name: 'Polargeist', bg: '#3a0b0b', bg2: '#7a1a14', accent: '#ff8a1f', accent2: '#fff1a8' },
+  { name: 'Dry Out', bg: '#06281c', bg2: '#0d5a3f', accent: '#5dff9a', accent2: '#ff4d6d' },
+  { name: 'Base After Base', bg: '#101018', bg2: '#2b2b4a', accent: '#8f7bff', accent2: '#00ffd0' },
+];
+const POSE0 = { armL: 10, armR: 10, legL: 8, legR: 8, head: 0, jump: 0 };
+const rooms = new Map(); // id -> { players: {sid:{name,pose}}, theme, max }
 
-      <label class="field-label">Tên hiển thị (nhập tự do, không khóa tên)</label>
-      <input id="nick-input" type="text" maxlength="18" placeholder="VD: Dynamyx, Rối Lỗi..." />
+const publicList = (r) => Object.entries(r.players).map(([id, p]) => ({ id, name: p.name }));
 
-      <label class="field-label">Chế độ chơi</label>
-      <div class="mode-grid">
-        <button id="mode-solo-btn" class="mode-btn active" type="button">
-          🎭 Solo
-          <span>Tự diễn & dựng frame</span>
-        </button>
-        <button id="mode-duo-btn" class="mode-btn" type="button">
-          ⚔️ 2 Người (2 Khung)
-          <span>Mỗi bên 1 màn hình & chuyển cảnh chung</span>
-        </button>
-      </div>
+io.on('connection', (socket) => {
+  let roomId = null;
 
-      <div id="duo-room-box" class="duo-room-box hidden">
-        <input id="room-code-input" type="text" maxlength="10" placeholder="Mã phòng (để trống để tự tạo)" />
-      </div>
+  socket.on('join', ({ name, mode, channel }, cb) => {
+    const duo = mode === 'duo';
+    const id = duo ? 'duo:' + String(channel || 'public').slice(0, 40) : 'solo:' + socket.id;
+    let r = rooms.get(id);
+    if (!r) { r = { players: {}, theme: 0, max: duo ? 2 : 1 }; rooms.set(id, r); }
+    if (Object.keys(r.players).length >= r.max) return cb({ ok: false, msg: 'Phòng đã đủ 2 người. Thử lại sau nhé.' });
+    r.players[socket.id] = { name: String(name || 'Người chơi').slice(0, 16), pose: { ...POSE0 } };
+    roomId = id;
+    socket.join(id);
+    cb({ ok: true, room: id, themes: GD_THEMES, theme: GD_THEMES[r.theme] });
+    io.to(id).emit('room', publicList(r));
+    // gửi tư thế hiện có của người kia cho người mới vào
+    for (const [sid, p] of Object.entries(r.players)) if (sid !== socket.id) socket.emit('pose', { id: sid, pose: p.pose });
+  });
 
-      <button id="enter-btn" class="btn primary full" type="button">Vào Sân Khấu Ngay</button>
+  socket.on('pose', (pose) => {
+    const r = rooms.get(roomId);
+    if (!r || !r.players[socket.id] || typeof pose !== 'object') return;
+    const clean = {};
+    for (const k of Object.keys(POSE0)) clean[k] = Math.max(-90, Math.min(180, Number(pose[k]) || 0));
+    r.players[socket.id].pose = clean;
+    socket.to(roomId).emit('pose', { id: socket.id, pose: clean });
+  });
 
-      <div class="save-note">
-        💾 <b>Lưu dữ liệu:</b> Tự lưu cài đặt & chuỗi frame trên trình duyệt + đồng bộ 2 người qua phòng trực tiếp.
-      </div>
-    </div>
-  </div>
+  socket.on('transition', ({ type }) => {
+    const r = rooms.get(roomId);
+    if (!r) return;
+    r.theme = (r.theme + 1) % GD_THEMES.length;
+    const ok = ['wipe', 'flash', 'zoom', 'flip'].includes(type) ? type : 'wipe';
+    io.to(roomId).emit('stage_transition', { type: ok, theme: GD_THEMES[r.theme] });
+  });
 
-  <!-- MÀN HÌNH SÂN KHẤU CHÍNH -->
-  <div id="stage-screen" class="screen">
-    <div class="stage-topbar">
-      <div class="room-pill">
-        <span>PHÒNG:</span>
-        <strong id="room-id-label">----</strong>
-        <button id="copy-room-btn" class="btn tiny" type="button">Copy</button>
-      </div>
+  socket.on('disconnect', () => {
+    const r = rooms.get(roomId);
+    if (!r) return;
+    delete r.players[socket.id];
+    if (!Object.keys(r.players).length) rooms.delete(roomId);
+    else io.to(roomId).emit('room', publicList(r));
+  });
+});
 
-      <div class="top-actions">
-        <button id="gd-trans-now-btn" class="btn accent tiny" type="button">⚡ Chuyển Cảnh Ngay</button>
-        <button id="open-setting-btn" class="btn ghost tiny" type="button">⚙️ Cài Đặt</button>
-        <button id="back-lobby-btn" class="btn ghost tiny" type="button">↩ Đổi Chế Độ</button>
-      </div>
-    </div>
-
-    <div class="main-grid">
-      <!-- KHU VỰC CON RỐI & CÁC MÀN HÌNH CHƠI -->
-      <div class="puppets-panel">
-        <div id="puppets-stage" class="puppets-stage solo-layout"></div>
-
-        <!-- THANH ĐIỀU KHIỂN TỪNG FRAME -->
-        <div class="frame-bar">
-          <div class="frame-info">
-            <span>FRAME:</span>
-            <strong id="frame-counter">1 / 1</strong>
-          </div>
-          <div class="frame-btns">
-            <button id="prev-frame-btn" class="btn small" type="button" title="Phím mũi tên Trái">◀ -1 Frame</button>
-            <button id="next-frame-btn" class="btn small" type="button" title="Phím mũi tên Phải">+1 Frame ▶</button>
-            <button id="add-frame-btn" class="btn accent small" type="button">+ Lưu Frame Mới</button>
-            <button id="del-frame-btn" class="btn danger small" type="button">Xóa Frame</button>
-            <button id="play-frames-btn" class="btn primary small" type="button">▶ Chạy Chuỗi</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- CỘT NÚT BẤM GIẬT KHỚP & TƯ THẾ -->
-      <div class="controls-panel">
-        <h3>Nút Giật Khớp (hoặc bấm phím Q/E/W/A/S/D/Space)</h3>
-
-        <div class="joint-buttons">
-          <button class="btn small" data-joint="lArm" data-delta="-25" type="button">💪 Giật Tay Trái (Q)</button>
-          <button class="btn small" data-joint="rArm" data-delta="25" type="button">💪 Giật Tay Phái (E)</button>
-          <button class="btn small" data-joint="head" data-delta="-15" type="button">🗣️ Nghiêng Đầu Trái</button>
-          <button class="btn small" data-joint="head" data-delta="15" type="button">🗣️ Nghiêng Đầu Phải</button>
-          <button class="btn small" data-joint="lLeg" data-delta="-20" type="button">🦵 Đá Chân Trái (A)</button>
-          <button class="btn small" data-joint="rLeg" data-delta="20" type="button">🦵 Đá Chân Phải (D)</button>
-          <button class="btn small" data-joint="bodyY" data-delta="-18" type="button">⬆️ Nhún / Nhảy (Space)</button>
-          <button class="btn small" data-joint="reset" type="button">🔄 Về Tư Thế Chuẩn</button>
-        </div>
-
-        <h4>Tư Thế Nhanh</h4>
-        <div class="preset-grid">
-          <button class="btn tiny" data-preset="wave" type="button">👋 Vẫy Tay</button>
-          <button class="btn tiny" data-preset="hype" type="button">🔥 Căng Cực</button>
-          <button class="btn tiny" data-preset="dizzy" type="button">💫 Choáng / Lảo Đảo</button>
-          <button class="btn tiny" data-preset="kick" type="button">⚡ Tung Cước</button>
-        </div>
-
-        <h4>Thanh Tinh Chỉnh Chi Tiết</h4>
-        <div class="sliders">
-          <label>Tay Trái <input id="sl-lArm" type="range" min="-130" max="90" value="-20" /></label>
-          <label>Tay Phải <input id="sl-rArm" type="range" min="-90" max="130" value="20" /></label>
-          <label>Chân Trái <input id="sl-lLeg" type="range" min="-75" max="75" value="-10" /></label>
-          <label>Chân Phải <input id="sl-rLeg" type="range" min="-75" max="75" value="10" /></label>
-          <label>Đầu <input id="sl-head" type="range" min="-35" max="35" value="0" /></label>
-          <label>Độ Cao Thân <input id="sl-bodyY" type="range" min="-30" max="25" value="0" /></label>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- CỬA SỔ CÀI ĐẶT -->
-  <div id="setting-modal" class="modal hidden">
-    <div class="modal-card">
-      <div class="modal-head">
-        <h3>⚙️ Cài Đặt Sân Khấu & Chuyển Cảnh</h3>
-        <button id="close-setting-btn" class="btn tiny" type="button">✕</button>
-      </div>
-
-      <label class="setting-row">
-        <span>Kiểu chuyển cảnh (kiểu Geometry Dash)</span>
-        <select id="set-trans-style">
-          <option value="wipe">Quét Màn Hình (Wipe)</option>
-          <option value="flash">Chớp Sáng Tốc Độ (Flash)</option>
-          <option value="zoom">Thu Phóng Nhịp Đập (Zoom)</option>
-          <option value="flip">Lật Khung Cảnh (Flip)</option>
-        </select>
-      </label>
-
-      <label class="setting-row">
-        <span>Tốc độ chuyển động / phát frame</span>
-        <select id="set-speed">
-          <option value="0.5">Chậm (0.5x - soi từng frame)</option>
-          <option value="1" selected>Chuẩn (1.0x)</option>
-          <option value="1.6">Nhanh (1.6x - nhịp dồn)</option>
-        </select>
-      </label>
-
-      <label class="setting-row">
-        <span>Tự chuyển cảnh sau mỗi (lượt bấm / frame)</span>
-        <select id="set-auto-trans">
-          <option value="0" selected>Tắt (tự bấm nút Chuyển Cảnh)</option>
-          <option value="6">Mỗi 6 lần bấm</option>
-          <option value="10">Mỗi 10 lần bấm</option>
-        </select>
-      </label>
-
-      <label class="setting-check">
-        <input id="set-shake" type="checkbox" checked />
-        <span>Bật rung khung hình khi giật mạnh / chuyển cảnh</span>
-      </label>
-
-      <div class="modal-footer">
-        <button id="export-frames-btn" class="btn small" type="button">📋 Copy Dữ Liệu Frame</button>
-        <button id="save-setting-btn" class="btn primary small" type="button">Lưu Cài Đặt</button>
-      </div>
-    </div>
-  </div>
-
-  <script src="client.js"></script>
-</body>
-</html>
+const PORT = process.env.PORT || 3000;
+server.listen(PORT, () => console.log('Rối Dây GD chạy ở cổng ' + PORT));

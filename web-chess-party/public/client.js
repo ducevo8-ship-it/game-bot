@@ -13,7 +13,7 @@ async function initDiscordVoiceIfPresent() {
   if (params.has('frame_id') && window.DiscordSDK) {
     try {
       // Nếu bạn điền Client ID của Discord App vào đây, nó sẽ tự lấy tên & kênh voice Discord
-      const DISCORD_CLIENT_ID = 'YOUR_DISCORD_CLIENT_ID';
+      const DISCORD_CLIENT_ID = '1536638391397908601';
       if (DISCORD_CLIENT_ID !== 'YOUR_DISCORD_CLIENT_ID') {
         const discordSdk = new window.DiscordSDK(DISCORD_CLIENT_ID);
         await discordSdk.ready();

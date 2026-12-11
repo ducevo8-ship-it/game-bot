@@ -2,80 +2,43 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rối Dây GD</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Ninja Run</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<section id="lobby">
-  <h1>Rối Dây</h1>
-  <p class="sub">Dựng chuỗi frame cho con rối, rồi chuyển cảnh kiểu Geometry Dash.</p>
-  <label>Tên của bạn (đổi tuỳ ý)
-    <input id="name" maxlength="16" placeholder="Nhập tên tạm">
-  </label>
-  <div class="seg" id="modeSeg">
-    <button data-mode="solo" class="on">Solo</button>
-    <button data-mode="duo">2 Người</button>
+<canvas id="c"></canvas>
+<div id="vig"></div>
+<div id="hud" hidden><span id="hDist">0 m</span><span id="hCoin">0</span><span id="hLife"></span></div>
+<div id="mapName" hidden></div>
+<div id="big"></div>
+<div id="toast"></div>
+
+<section id="menu" class="card">
+  <h1>Ninja Run</h1>
+  <input id="name" maxlength="14" placeholder="Tên của bạn" aria-label="Tên của bạn">
+  <div class="grid">
+    <button id="bEndless">Chạy vô tận</button>
+    <button id="bChase">Quái rượt</button>
+    <button id="bRace" class="on">Đua online</button>
+    <button id="bTag" class="on">Rượt đuổi online</button>
   </div>
-  <p id="chanInfo" class="hint"></p>
-  <button id="go" class="big">Vào sân khấu</button>
+  <p id="net">Đang đánh thức server… chế độ online sẽ sẵn sàng sau ít giây, solo chơi được ngay.</p>
+  <p class="keys">Phím mũi tên hoặc WASD, Space để nhảy. Trên điện thoại: vuốt trái, phải, lên, xuống.</p>
 </section>
 
-<section id="wait" hidden>
-  <div class="spin"></div>
-  <p id="waitMsg">Đang đánh thức máy chủ… bản Render miễn phí có thể mất 30–50 giây.</p>
+<section id="lobby" class="card" hidden>
+  <h2 id="lTitle"></h2>
+  <ul id="lList"></ul>
+  <p id="lHint">Cần ít nhất 2 người để bắt đầu.</p>
+  <div class="grid"><button id="bStart">Bắt đầu</button><button id="bLeave">Rời phòng</button></div>
 </section>
 
-<main id="game" hidden>
-  <header>
-    <span id="roomInfo"></span>
-    <span id="partner"></span>
-    <button id="btnSet">Cài đặt</button>
-  </header>
-  <section id="stages">
-    <div class="stage"><span class="who" id="nameMe"></span><svg id="svgMe" viewBox="-130 -20 260 290"></svg></div>
-    <div class="stage" id="stageYou" hidden><span class="who" id="nameYou"></span><svg id="svgYou" viewBox="-130 -20 260 290"></svg></div>
-  </section>
-  <section id="panel">
-    <div class="bar">
-      <button id="fPrev">−1 frame</button>
-      <b id="fInfo">1 / 1</b>
-      <button id="fNext">+1 frame</button>
-      <button id="fAdd">Lưu frame mới</button>
-      <button id="fDel">Xóa frame</button>
-      <button id="fPlay" class="accent">Phát</button>
-      <button id="fx" class="accent2" data-act="transition">Chuyển cảnh</button>
-    </div>
-    <div id="sliders"></div>
-    <div class="bar" id="presets"></div>
-  </section>
-  <div id="fxLayer"></div>
-</main>
-
-<dialog id="dlg">
-  <h2>Cài đặt</h2>
-  <label>Kiểu chuyển cảnh
-    <select id="sFx">
-      <option value="wipe">Quét ngang</option><option value="flash">Chớp sáng</option>
-      <option value="zoom">Thu phóng</option><option value="flip">Lật khung</option>
-      <option value="random">Ngẫu nhiên</option>
-    </select>
-  </label>
-  <label>Tốc độ phát / chuyển động: <b id="sSpeedV"></b>
-    <input id="sSpeed" type="range" min="1" max="5" step="1">
-  </label>
-  <label>Tự chuyển cảnh sau số frame (0 = tắt)
-    <input id="sAuto" type="number" min="0" max="99">
-  </label>
-  <label class="row"><input id="sShake" type="checkbox"> Rung màn hình khi chuyển cảnh</label>
-  <label>Dữ liệu frame (JSON)
-    <textarea id="sJson" rows="5"></textarea>
-  </label>
-  <div class="bar">
-    <button id="sExport">Xuất</button><button id="sImport">Nhập</button><button id="sClose" class="accent">Đóng</button>
-  </div>
-  <p id="sMsg" class="hint"></p>
-</dialog>
+<section id="over" class="card" hidden>
+  <h2 id="oTitle"></h2>
+  <div id="oBody"></div>
+  <div class="grid"><button id="bAgain">Chơi lại</button><button id="bMenu">Về menu</button></div>
+</section>
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="client.js"></script>

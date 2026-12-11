@@ -5,9 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Ninja Run</title>
 <link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"/three/three.module.js"}}</script>
 </head>
 <body>
-<canvas id="c"></canvas>
+<div id="wipe"><i></i><i></i></div><div id="banner"></div><div id="danger"></div>
 <div id="vig"></div>
 <div id="hud" hidden><span id="hDist">0 m</span><span id="hCoin">0</span><span id="hLife"></span><span id="hPw"></span></div>
 <div id="mapName" hidden></div>
@@ -19,8 +20,10 @@
   <p class="tag">Chạy, né, ăn xu, nhặt vật phẩm, leo ván trượt.</p>
   <input id="name" maxlength="14" placeholder="Tên của bạn" aria-label="Tên của bạn">
   <div class="grid">
-    <button id="bEndless" class="m" style="--c1:#12b886;--c2:#3bc9db"><b>Chạy vô tận</b><small>Solo, 5 mạng, phá kỷ lục</small></button>
+    <button id="bEndless" class="m" style="--c1:#12b886;--c2:#3bc9db"><b>Chạy vô tận</b><small>5 mạng, phá kỷ lục</small></button>
     <button id="bChase" class="m" style="--c1:#7b2cff;--c2:#d6336c"><b>Quái rượt</b><small>Đừng để nó bắt kịp</small></button>
+    <button id="bClimb" class="m" style="--c1:#2f9e44;--c2:#94d82d"><b>Leo đồi</b><small>Nhiều dốc, bục cao, nhiều xu</small></button>
+    <button id="bTime" class="m" style="--c1:#e8590c;--c2:#fcc419"><b>Săn xu 60 giây</b><small>Ăn nhiều xu nhất có thể</small></button>
     <button id="bRace" class="m" style="--c1:#f08c00;--c2:#ff6b6b"><b>Đua online</b><small>2 đến 4 người, cùng đường</small></button>
     <button id="bTag" class="m" style="--c1:#1c7ed6;--c2:#7048e8"><b>Rượt đuổi</b><small>Ai làm "It" ít nhất thắng</small></button>
   </div>
@@ -42,6 +45,6 @@
 </section>
 
 <script src="/socket.io/socket.io.js"></script>
-<script src="client.js"></script>
+<script type="module" src="client.js"></script>
 </body>
 </html>

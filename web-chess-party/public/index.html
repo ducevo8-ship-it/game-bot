@@ -1,20 +1,39 @@
 <!DOCTYPE html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Cá vs Cá Mập</title><link rel="stylesheet" href="style.css"></head><body>
+<title>Cá vs Cá Mập</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css"></head><body>
 <canvas id="c"></canvas>
-<div id="join"><div class="card">
-  <h1>Cá vs Cá Mập</h1><p>Sảnh · Tàu đắm</p>
-  <input id="name" maxlength="12" placeholder="Tên của bạn" autocomplete="off">
-  <div class="skins">
-    <button data-s="fish" class="on"><img src="assets/fish.png" alt=""><span>Cá</span></button>
-    <button data-s="shark"><img src="assets/shark.png" alt=""><span>Cá Mập</span></button>
+
+<div id="join">
+  <div class="swim" aria-hidden="true">
+    <img class="sw s1" src="assets/fish.png" alt=""><img class="sw s2" src="assets/fish.png" alt="">
+    <img class="sw s3" src="assets/shark.png" alt=""><img class="sw s4" src="assets/fish.png" alt="">
+    <i class="bb b1"></i><i class="bb b2"></i><i class="bb b3"></i><i class="bb b4"></i><i class="bb b5"></i><i class="bb b6"></i>
   </div>
-  <button id="go">Vào tàu</button>
-</div></div>
+  <div class="card">
+    <span class="rv tl"></span><span class="rv tr"></span><span class="rv bl"></span><span class="rv br"></span>
+    <div class="logo"><span class="l1">CÁ</span><span class="vs">vs</span><span class="l2">CÁ MẬP</span></div>
+    <p class="sub">Sảnh chờ · Tàu đắm</p>
+    <label class="lbl" for="name">Tên của bạn</label>
+    <input id="name" maxlength="12" placeholder="Nhập tên rồi chọn nhân vật" autocomplete="off">
+    <label class="lbl">Chọn nhân vật</label>
+    <div class="skins">
+      <button data-s="fish" class="on"><img src="assets/fish.png" alt=""><b>Cá</b><small>Làm nhiệm vụ, sống sót</small></button>
+      <button data-s="shark"><img src="assets/shark.png" alt=""><b>Cá Mập</b><small>Săn mồi trong bóng tối</small></button>
+    </div>
+    <button id="go">Vào tàu</button>
+    <p class="tip">Bật âm thanh để nghe tiếng tàu kẽo kẹt</p>
+  </div>
+</div>
+
 <div id="hud" hidden>
-  <div><b>Sảnh · Tàu đắm</b><br><span id="cnt">1</span> người trong sảnh</div>
-  <div class="row"><button data-s="fish" class="sk on">Cá</button><button data-s="shark" class="sk">Cá Mập</button>
-  <button disabled>Nón · sắp có</button><button id="mute">Âm thanh: bật</button></div>
+  <div class="top"><span class="dot"></span><b>Sảnh · Tàu đắm</b><span class="pill"><span id="cnt">1</span> người</span></div>
+  <div class="row">
+    <button data-s="fish" class="sk on">Cá</button><button data-s="shark" class="sk">Cá Mập</button>
+    <button disabled>Nón · sắp có</button><button id="mute">Âm thanh: bật</button>
+  </div>
   <small>WASD / mũi tên, hoặc giữ chuột / chạm để bơi</small>
 </div>
 <script src="client.js"></script></body></html>

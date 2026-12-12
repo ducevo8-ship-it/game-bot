@@ -15,14 +15,13 @@
   <div class="card">
     <span class="rv tl"></span><span class="rv tr"></span><span class="rv bl"></span><span class="rv br"></span>
     <div class="logo"><span class="l1">CÁ</span><span class="vs">vs</span><span class="l2">CÁ MẬP</span></div>
-    <p class="sub">Sảnh chờ · Tàu đắm</p>
+    <p class="sub">Sảnh chờ · Vai trò chia ngẫu nhiên khi bắt đầu</p>
     <label class="lbl" for="name">Tên của bạn</label>
     <input id="name" maxlength="12" placeholder="Nhập tên rồi chọn nhân vật" autocomplete="off">
-    <label class="lbl">Chọn nhân vật</label>
-    <div class="skins">
-      <button data-s="fish" class="on"><img data-sk="fish" alt=""><b>Cá</b><small>Làm nhiệm vụ, sống sót</small></button>
-      <button data-s="shark"><img data-sk="shark" alt=""><b>Cá Mập</b><small>Săn mồi trong bóng tối</small></button>
-    </div>
+    <label class="lbl">Chọn màu cá</label>
+    <div id="jcols" class="cols"></div>
+    <label class="lbl">Chọn nón</label>
+    <div id="jhats" class="cols"></div>
     <button id="go">Vào tàu</button>
     <p class="tip">Bật âm thanh để nghe tiếng tàu kẽo kẹt</p>
   </div>
@@ -31,11 +30,16 @@
 <div id="hud" hidden>
   <div class="top"><span class="dot"></span><b>Sảnh · Tàu đắm</b><span class="pill"><span id="cnt">1</span> người</span></div>
   <div class="row">
-    <button data-s="fish" class="sk on">Cá</button><button data-s="shark" class="sk">Cá Mập</button>
-    <button disabled>Nón · sắp có</button><button id="mute">Âm thanh: bật</button>
+    <span id="hcols" class="cols"></span><button id="start" hidden>Bắt đầu</button><button id="back" hidden>Về sảnh</button>
+    <span id="hhats" class="cols"></span><button id="mute">Âm thanh: bật</button>
   </div>
-  <small>WASD / mũi tên, hoặc giữ chuột / chạm để bơi</small>
+  <small id="rolebar"></small><br><small>WASD / mũi tên, hoặc giữ chuột / chạm để bơi</small>
 </div>
+<div id="clog"></div>
+<div id="cbar" hidden><input id="ci" maxlength="60" placeholder="Nhắn tin · Enter gửi · Esc đóng" autocomplete="off"></div>
+<div id="acts" hidden><button id="abite" hidden>CẮN (Q)</button><button id="arep" hidden>BÁO CÁO (R)</button><button id="achat">💬</button></div>
+<div id="reveal" hidden><div><img id="rvimg" alt=""><h1 id="rv1"></h1><p id="rv2"></p></div></div>
+<div id="toast" hidden></div>
 <div id="prompt" hidden>Nhấn E hoặc chạm để HỌP KHẨN</div>
 <div id="meet" hidden><div class="mbox">
   <div class="mh"><b>HỌP KHẨN</b><span class="mt"><span id="mt">40</span>s</span><small id="mby"></small></div>

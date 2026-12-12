@@ -69,3 +69,21 @@ small{color:#8fc7dc}
 .mrow{display:flex;gap:6px;margin-top:6px}.mrow input{padding:7px 10px;font-size:14px;text-align:left}
 .mrow button{padding:0 14px;border:0;border-radius:8px;background:#f0a020;font:800 14px 'Baloo 2',system-ui;cursor:pointer}
 #mres{margin-top:12px;padding:10px;border-radius:10px;background:#5a1a22;text-align:center;font-weight:700;font-size:17px}
+
+.cols{display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.cb{width:28px;height:28px;border-radius:50%;border:3px solid #0006;cursor:pointer;padding:0;transition:.12s}
+.cb:hover{transform:scale(1.12)}.cb.on{border-color:#fff;box-shadow:0 0 10px #fff9}
+#hud .cb{width:22px;height:22px;padding:0;border-radius:50%}
+#jcols{display:flex}
+#reveal{position:fixed;inset:0;display:grid;place-items:center;text-align:center;background:radial-gradient(rgba(0,0,0,.55),rgba(0,0,0,.93));animation:pop .4s ease-out}
+#reveal img{height:90px;image-rendering:pixelated;margin-bottom:8px}#reveal h1{margin:0;font-size:clamp(30px,8vw,68px);text-shadow:0 4px 0 #000}#reveal p{margin:6px 16px;font-size:clamp(14px,2.4vw,20px);color:#cfe9f5}
+#toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);padding:9px 18px;border-radius:99px;background:#7a1a22;font-weight:700;box-shadow:0 6px 20px #0009}
+
+#jhats{display:flex}.hb{width:30px;height:30px;border-radius:8px;border:2px solid #1c4f66;background:#08283a;cursor:pointer;padding:0;font-size:15px}
+.hb.on{border-color:#f0b030;background:#164a66}#hud .hb{width:24px;height:24px;padding:0;background:#08283a;font-size:13px}#hud .hb.on{background:#164a66}
+#acts{position:fixed;right:14px;bottom:14px;display:flex;gap:8px}
+#acts button{padding:12px 16px;border:0;border-radius:14px;font:800 16px 'Baloo 2',system-ui;color:#fff;background:#1c6f93;box-shadow:0 4px 0 #0a3347;cursor:pointer}
+#abite{background:#c9302c}#abite:disabled{opacity:.55}#arep{background:#e0902a;color:#2a1700}
+#cbar{position:fixed;left:12px;bottom:12px;width:min(92vw,360px)}#cbar input{text-align:left;font-size:15px}
+#clog{position:fixed;left:12px;bottom:60px;max-width:min(92vw,360px);font-size:14px;pointer-events:none}
+#clog div{background:rgba(0,0,0,.5);padding:3px 9px;border-radius:8px;margin-top:3px;width:fit-content}#clog b{color:#7fd6ff}

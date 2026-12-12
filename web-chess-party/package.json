@@ -1,9 +1,1 @@
-{
-  "name": "web-puppet-gd",
-  "version": "1.0.0",
-  "description": "Game rối dây kéo chuyển cảnh kiểu Geometry Dash (Solo / 2 Người)",
-  "main": "server.js",
-  "scripts": { "start": "node server.js" },
-  "engines": { "node": ">=18" },
-  "dependencies": { "express": "^4.19.2", "socket.io": "^4.7.5" }
-}
+{"name":"fish-vs-shark","version":"0.1.0","main":"server.js","scripts":{"start":"node server.js"},"dependencies":{"express":"^4.19.2","ws":"^8.18.0"}}

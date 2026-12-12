@@ -8,8 +8,8 @@
 
 <div id="join">
   <div class="swim" aria-hidden="true">
-    <img class="sw s1" src="assets/fish.png" alt=""><img class="sw s2" src="assets/fish.png" alt="">
-    <img class="sw s3" src="assets/shark.png" alt=""><img class="sw s4" src="assets/fish.png" alt="">
+    <img class="sw s1" data-sk="fish" alt=""><img class="sw s2" data-sk="fish" alt="">
+    <img class="sw s3" data-sk="shark" alt=""><img class="sw s4" data-sk="fish" alt="">
     <i class="bb b1"></i><i class="bb b2"></i><i class="bb b3"></i><i class="bb b4"></i><i class="bb b5"></i><i class="bb b6"></i>
   </div>
   <div class="card">
@@ -20,8 +20,8 @@
     <input id="name" maxlength="12" placeholder="Nhập tên rồi chọn nhân vật" autocomplete="off">
     <label class="lbl">Chọn nhân vật</label>
     <div class="skins">
-      <button data-s="fish" class="on"><img src="assets/fish.png" alt=""><b>Cá</b><small>Làm nhiệm vụ, sống sót</small></button>
-      <button data-s="shark"><img src="assets/shark.png" alt=""><b>Cá Mập</b><small>Săn mồi trong bóng tối</small></button>
+      <button data-s="fish" class="on"><img data-sk="fish" alt=""><b>Cá</b><small>Làm nhiệm vụ, sống sót</small></button>
+      <button data-s="shark"><img data-sk="shark" alt=""><b>Cá Mập</b><small>Săn mồi trong bóng tối</small></button>
     </div>
     <button id="go">Vào tàu</button>
     <p class="tip">Bật âm thanh để nghe tiếng tàu kẽo kẹt</p>
@@ -36,4 +36,11 @@
   </div>
   <small>WASD / mũi tên, hoặc giữ chuột / chạm để bơi</small>
 </div>
+<div id="prompt" hidden>Nhấn E hoặc chạm để HỌP KHẨN</div>
+<div id="meet" hidden><div class="mbox">
+  <div class="mh"><b>HỌP KHẨN</b><span class="mt"><span id="mt">40</span>s</span><small id="mby"></small></div>
+  <div class="mcols"><div id="mp"></div>
+    <div class="mchat"><div id="mlog"></div><div class="mrow"><input id="mi" maxlength="60" placeholder="Nhắn tin..." autocomplete="off"><button id="ms">Gửi</button></div></div></div>
+  <div id="mres" hidden></div>
+</div></div>
 <script src="client.js"></script></body></html>

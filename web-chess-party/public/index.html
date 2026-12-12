@@ -1,50 +1,20 @@
-<!doctype html>
-<html lang="vi">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Ninja Run</title>
-<link rel="stylesheet" href="style.css">
-<script type="importmap">{"imports":{"three":"/three/three.module.js"}}</script>
-</head>
-<body>
-<div id="wipe"><i></i><i></i></div><div id="banner"></div><div id="danger"></div>
-<div id="vig"></div>
-<div id="hud" hidden><span id="hDist">0 m</span><span id="hCoin">0</span><span id="hLife"></span><span id="hPw"></span></div>
-<div id="mapName" hidden></div>
-<div id="big"></div>
-<div id="toast"></div>
-
-<section id="menu" class="card">
-  <h1>Ninja Run</h1>
-  <p class="tag">Chạy, né, ăn xu, nhặt vật phẩm, leo ván trượt.</p>
-  <input id="name" maxlength="14" placeholder="Tên của bạn" aria-label="Tên của bạn">
-  <div class="grid">
-    <button id="bEndless" class="m" style="--c1:#12b886;--c2:#3bc9db"><b>Chạy vô tận</b><small>5 mạng, phá kỷ lục</small></button>
-    <button id="bChase" class="m" style="--c1:#7b2cff;--c2:#d6336c"><b>Quái rượt</b><small>Đừng để nó bắt kịp</small></button>
-    <button id="bClimb" class="m" style="--c1:#2f9e44;--c2:#94d82d"><b>Leo đồi</b><small>Nhiều dốc, bục cao, nhiều xu</small></button>
-    <button id="bTime" class="m" style="--c1:#e8590c;--c2:#fcc419"><b>Săn xu 60 giây</b><small>Ăn nhiều xu nhất có thể</small></button>
-    <button id="bRace" class="m" style="--c1:#f08c00;--c2:#ff6b6b"><b>Đua online</b><small>2 đến 4 người, cùng đường</small></button>
-    <button id="bTag" class="m" style="--c1:#1c7ed6;--c2:#7048e8"><b>Rượt đuổi</b><small>Ai làm "It" ít nhất thắng</small></button>
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cá vs Cá Mập</title><link rel="stylesheet" href="style.css"></head><body>
+<canvas id="c"></canvas>
+<div id="join"><div class="card">
+  <h1>Cá vs Cá Mập</h1><p>Sảnh · Tàu đắm</p>
+  <input id="name" maxlength="12" placeholder="Tên của bạn" autocomplete="off">
+  <div class="skins">
+    <button data-s="fish" class="on"><img src="assets/fish.png" alt=""><span>Cá</span></button>
+    <button data-s="shark"><img src="assets/shark.png" alt=""><span>Cá Mập</span></button>
   </div>
-  <p id="net">Đang đánh thức server… solo chơi được ngay, online sẽ sẵn sàng sau ít giây.</p>
-  <p class="keys">Phím mũi tên hoặc WASD, Space để nhảy. Điện thoại: vuốt 4 hướng.</p>
-</section>
-
-<section id="lobby" class="card" hidden>
-  <h2 id="lTitle"></h2>
-  <ul id="lList"></ul>
-  <p id="lHint">Cần ít nhất 2 người để bắt đầu.</p>
-  <div class="grid"><button id="bStart">Bắt đầu</button><button id="bLeave">Rời phòng</button></div>
-</section>
-
-<section id="over" class="card" hidden>
-  <h2 id="oTitle"></h2>
-  <div id="oBody"></div>
-  <div class="grid"><button id="bAgain">Chơi lại</button><button id="bMenu">Về menu</button></div>
-</section>
-
-<script src="/socket.io/socket.io.js"></script>
-<script type="module" src="client.js"></script>
-</body>
-</html>
+  <button id="go">Vào tàu</button>
+</div></div>
+<div id="hud" hidden>
+  <div><b>Sảnh · Tàu đắm</b><br><span id="cnt">1</span> người trong sảnh</div>
+  <div class="row"><button data-s="fish" class="sk on">Cá</button><button data-s="shark" class="sk">Cá Mập</button>
+  <button disabled>Nón · sắp có</button><button id="mute">Âm thanh: bật</button></div>
+  <small>WASD / mũi tên, hoặc giữ chuột / chạm để bơi</small>
+</div>
+<script src="client.js"></script></body></html>

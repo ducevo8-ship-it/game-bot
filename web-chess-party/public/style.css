@@ -1,20 +1,55 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-body{margin:0;background:#030a10;color:#e6f6ff;font-family:system-ui,sans-serif;overflow:hidden}
+:root{--brass:#c9a24a;--brass2:#8a6a2a;--ink:#e6f6ff;--deep:#06202e;--sea:#0b3a52}
+body{margin:0;background:#030a10;color:var(--ink);font-family:'Baloo 2',system-ui,sans-serif;overflow:hidden}
 canvas{display:block;width:100vw;height:100vh;touch-action:none}
-#join{position:fixed;inset:0;display:grid;place-items:center;background:rgba(2,10,18,.55);backdrop-filter:blur(5px)}
-.card{background:#0b2a3bee;border:2px solid #b8903c;border-radius:16px;padding:26px 30px;text-align:center;width:min(92vw,340px);box-shadow:0 0 40px #000a}
-.card h1{margin:0;font-size:26px}.card p{margin:4px 0 16px;color:#8fc7dc}
-input{width:100%;padding:10px 12px;border-radius:8px;border:1px solid #2a6f8f;background:#061c28;color:#fff;font-size:16px;text-align:center}
-.skins{display:flex;gap:10px;margin:14px 0}
-.skins button{flex:1;padding:10px 6px;border-radius:10px;border:2px solid #1c4f66;background:#08283a;color:#fff;cursor:pointer}
-.skins button.on{border-color:#f0b030;background:#123d54}
-.skins img{display:block;margin:0 auto 6px;height:44px;image-rendering:pixelated}
-#go{width:100%;padding:12px;border:0;border-radius:10px;background:#f0a020;color:#1a0f00;font-weight:700;font-size:17px;cursor:pointer}
-#go:hover{background:#ffb83a}
-#hud{position:fixed;top:10px;left:10px;background:#0a2a3bcc;padding:10px 12px;border-radius:12px;font-size:13px;line-height:1.5;max-width:min(92vw,360px)}
-.row{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
-#hud button{padding:5px 9px;border:0;border-radius:6px;background:#1c6f93;color:#fff;cursor:pointer;font-size:12px}
-#hud button.on{background:#f0a020;color:#1a0f00}
+
+/* màn hình vào */
+#join{position:fixed;inset:0;display:grid;place-items:center;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 20%,rgba(20,90,120,.55),rgba(2,10,18,.88) 70%);backdrop-filter:blur(4px)}
+.swim{position:absolute;inset:0;pointer-events:none}
+.sw{position:absolute;image-rendering:pixelated;opacity:.55;left:-160px;animation:swim linear infinite}
+.s1{top:18%;height:46px;animation-duration:26s}.s2{top:72%;height:34px;animation-duration:34s;animation-delay:-12s}
+.s3{top:46%;height:58px;animation-duration:40s;animation-delay:-20s;opacity:.35}.s4{top:86%;height:28px;animation-duration:30s;animation-delay:-5s}
+@keyframes swim{to{transform:translateX(calc(100vw + 320px))}}
+.bb{position:absolute;bottom:-20px;width:10px;height:10px;border-radius:50%;border:2px solid rgba(180,235,255,.5);animation:rise linear infinite}
+.b1{left:12%;animation-duration:9s}.b2{left:27%;width:6px;height:6px;animation-duration:7s;animation-delay:-3s}
+.b3{left:44%;animation-duration:11s;animation-delay:-6s}.b4{left:63%;width:14px;height:14px;animation-duration:12s;animation-delay:-2s}
+.b5{left:78%;width:7px;height:7px;animation-duration:8s;animation-delay:-5s}.b6{left:91%;animation-duration:10s;animation-delay:-8s}
+@keyframes rise{to{transform:translateY(-110vh) translateX(24px)}}
+
+.card{position:relative;width:min(92vw,380px);padding:26px 28px 22px;text-align:center;border-radius:20px;
+  background:linear-gradient(180deg,#0e3a52,#082535);border:3px solid var(--brass);
+  box-shadow:0 0 0 3px #4a3410,0 18px 60px #000c,inset 0 0 40px rgba(0,0,0,.45);animation:pop .5s ease-out}
+@keyframes pop{from{opacity:0;transform:translateY(16px) scale(.96)}}
+.rv{position:absolute;width:10px;height:10px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#e8cf8a,var(--brass2))}
+.tl{top:9px;left:9px}.tr{top:9px;right:9px}.bl{bottom:9px;left:9px}.br{bottom:9px;right:9px}
+.logo{font-weight:800;font-size:34px;line-height:1;letter-spacing:1px;display:flex;align-items:baseline;justify-content:center;gap:10px;text-shadow:0 3px 0 #000a}
+.l1{color:#7fd6ff}.l2{color:#ff8e72}.vs{font-size:16px;color:var(--brass);font-weight:700}
+.sub{margin:6px 0 16px;color:#8fc7dc;font-size:15px}
+.lbl{display:block;text-align:left;font-size:13px;color:var(--brass);margin:10px 0 4px;font-weight:700}
+input{width:100%;padding:10px 12px;border-radius:10px;border:2px solid #1f6280;background:#04161f;color:#fff;font-size:17px;font-weight:600;font-family:inherit;text-align:center;outline:0;transition:.15s}
+input:focus{border-color:#5fd0e8;box-shadow:0 0 0 3px rgba(95,208,232,.2)}
+.skins{display:flex;gap:10px}
+.skins button{flex:1;padding:12px 6px 10px;border-radius:12px;border:2px solid #1c4f66;background:#08283a;color:#fff;cursor:pointer;font-family:inherit;transition:.15s}
+.skins button:hover{transform:translateY(-2px);border-color:#3a8aae}
+.skins button.on{border-color:#f0b030;background:linear-gradient(180deg,#164a66,#0d3349);box-shadow:0 0 18px rgba(240,176,48,.25)}
+.skins img{display:block;margin:0 auto 6px;height:46px;image-rendering:pixelated}
+.skins b{display:block;font-size:17px}.skins small{display:block;color:#8fc7dc;font-size:12px;line-height:1.2}
+#go{width:100%;margin-top:16px;padding:12px;border:0;border-radius:12px;font:800 19px 'Baloo 2',system-ui;color:#2a1700;cursor:pointer;
+  background:linear-gradient(180deg,#ffd266,#f0a020);box-shadow:0 4px 0 #9a5f08,0 8px 20px #0008;transition:.12s}
+#go:hover{filter:brightness(1.08);transform:translateY(-1px)}#go:active{transform:translateY(3px);box-shadow:0 1px 0 #9a5f08}
+.tip{margin:12px 0 0;font-size:12.5px;color:#6fa6bb}
+
+/* bảng thông tin trong game */
+#hud{position:fixed;top:12px;left:12px;padding:10px 12px;border-radius:14px;font-size:13px;line-height:1.4;max-width:min(92vw,370px);
+  background:rgba(8,34,50,.78);border:2px solid var(--brass2);backdrop-filter:blur(6px);box-shadow:0 6px 24px #0007}
+.top{display:flex;align-items:center;gap:8px;font-size:15px}
+.dot{width:9px;height:9px;border-radius:50%;background:#46e08a;box-shadow:0 0 8px #46e08a}
+.pill{margin-left:auto;padding:1px 9px;border-radius:99px;background:#124a66;font-size:12.5px}
+.row{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 6px}
+#hud button{padding:4px 10px;border:0;border-radius:8px;background:#1c6f93;color:#fff;cursor:pointer;font:600 12.5px 'Baloo 2',system-ui;transition:.12s}
+#hud button:hover:not(:disabled){background:#2688b2}
+#hud button.on{background:#f0a020;color:#2a1700}
 #hud button:disabled{opacity:.45;cursor:not-allowed}
 small{color:#8fc7dc}
